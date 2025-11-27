@@ -1,31 +1,33 @@
-import { useState, useEffect, useRef } from 'react';
-import { 
-  View, 
-  Text, 
-  Image, 
-  ScrollView, 
-  StyleSheet, 
-  ActivityIndicator,
-  TouchableOpacity,
-  Animated
-} from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useFavorites } from '../../contextos/FavoritesContext';
+import { useNavigation, useRoute } from "@react-navigation/native";
+import { useEffect, useRef, useState } from "react";
+import {
+    ActivityIndicator,
+    Animated,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { useFavorites } from "../contextos/FavoritesContext";
 
-// Función para traducir categorías
+// Traducir categoría
 const traducirCategoria = (category) => {
   const traducciones = {
-    "electronics": "Electrónica",
-    "jewelery": "Joyería",
+    electronics: "Electrónica",
+    jewelery: "Joyería",
     "men's clothing": "Ropa de Hombre",
-    "women's clothing": "Ropa de Mujer"
+    "women's clothing": "Ropa de Mujer",
   };
   return traducciones[category?.toLowerCase()] || category;
 };
 
-export default function ProductoDetalle() {
-  const { id } = useLocalSearchParams();
-  const router = useRouter();
+export default function ProductDetail() {
+  const navigation = useNavigation();
+  const route = useRoute();
+  const { id } = route.params; // ← ESTO CAMBIA PARA EXPO GO
+
   const [producto, setProducto] = useState(null);
   const [loading, setLoading] = useState(true);
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -34,17 +36,16 @@ export default function ProductoDetalle() {
 
   useEffect(() => {
     if (!id) return;
-    
-    // Resetear animaciones al cambiar de producto
+
     fadeAnim.setValue(0);
     scaleAnim.setValue(0.8);
-    
+
     fetch(`https://fakestoreapi.com/products/${id}`)
-      .then(response => response.json())
-      .then(data => {
+      .then((response) => response.json())
+      .then((data) => {
         setProducto(data);
         setLoading(false);
-        // Animaciones de entrada
+
         Animated.parallel([
           Animated.timing(fadeAnim, {
             toValue: 1,
@@ -59,18 +60,15 @@ export default function ProductoDetalle() {
           }),
         ]).start();
       })
-      .catch(error => {
-        console.error('Error fetching product:', error);
+      .catch((error) => {
+        console.error("Error fetching product:", error);
         setLoading(false);
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleToggleFavorite = () => {
-    if (!id) return;
-    toggleFavorite(parseInt(id));
-    
-    // Animación de pulso al hacer favorito
+    toggleFavorite(id);
+
     Animated.sequence([
       Animated.timing(scaleAnim, {
         toValue: 1.1,
@@ -85,7 +83,7 @@ export default function ProductoDetalle() {
     ]).start();
   };
 
-  const isFavorite = id ? favorites.includes(parseInt(id)) : false;
+  const isFavorite = favorites.includes(id);
 
   if (loading) {
     return (
@@ -100,8 +98,9 @@ export default function ProductoDetalle() {
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>Producto no encontrado</Text>
+
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
           <Text style={styles.backButtonText}>Volver</Text>
@@ -118,34 +117,38 @@ export default function ProductoDetalle() {
           transform: [{ scale: scaleAnim }],
         }}
       >
-        {/* Imagen del producto */}
+        {/* Imagen */}
         <View style={styles.imageContainer}>
           <Image source={{ uri: producto.image }} style={styles.imagen} />
+
           <TouchableOpacity
             onPress={handleToggleFavorite}
             style={styles.favoriteButton}
             activeOpacity={0.7}
           >
             <Text style={styles.favoriteIcon}>
-              {isFavorite ? '❤️' : '🤍'}
+              {isFavorite ? "❤️" : "🤍"}
             </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Información del producto */}
+        {/* Contenido */}
         <View style={styles.content}>
           <Text style={styles.titulo}>{producto.title}</Text>
-          
+
           <View style={styles.ratingContainer}>
             <Text style={styles.rating}>
-              ⭐ {producto.rating?.rate || 'N/D'} ({producto.rating?.count || 0} {producto.rating?.count === 1 ? 'reseña' : 'reseñas'})
+              ⭐ {producto.rating?.rate} ({producto.rating?.count} reseñas)
             </Text>
           </View>
 
           <View style={styles.priceContainer}>
             <Text style={styles.precio}>${producto.price.toFixed(2)}</Text>
+
             <View style={styles.categoryBadge}>
-              <Text style={styles.categoryText}>{traducirCategoria(producto.category)}</Text>
+              <Text style={styles.categoryText}>
+                {traducirCategoria(producto.category)}
+              </Text>
             </View>
           </View>
 
@@ -154,27 +157,11 @@ export default function ProductoDetalle() {
           <Text style={styles.descripcionLabel}>Descripción</Text>
           <Text style={styles.descripcion}>{producto.description}</Text>
 
-          {/* Botón de compra */}
+          {/* Botón */}
           <TouchableOpacity
             style={styles.buyButton}
             activeOpacity={0.8}
-            onPress={() => {
-              // Animación al presionar
-              Animated.sequence([
-                Animated.timing(scaleAnim, {
-                  toValue: 0.95,
-                  duration: 100,
-                  useNativeDriver: true,
-                }),
-                Animated.timing(scaleAnim, {
-                  toValue: 1,
-                  duration: 100,
-                  useNativeDriver: true,
-                }),
-              ]).start();
-              // Aquí iría la lógica de compra
-              alert('¡Producto agregado al carrito!');
-            }}
+            onPress={() => alert("¡Producto agregado al carrito!")}
           >
             <Text style={styles.buyButtonText}>Agregar al Carrito</Text>
           </TouchableOpacity>
@@ -185,151 +172,72 @@ export default function ProductoDetalle() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
+  container: { flex: 1, backgroundColor: "#f5f5f5" },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#f5f5f5",
   },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 16,
-    color: '#666',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    padding: 20,
-  },
-  errorText: {
-    fontSize: 18,
-    color: '#666',
-    marginBottom: 20,
-  },
+  loadingText: { marginTop: 10, color: "#666" },
+  errorContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
+  errorText: { marginBottom: 20, color: "#666" },
   backButton: {
-    backgroundColor: '#6200ee',
+    backgroundColor: "#6200ee",
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 8,
   },
-  backButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+  backButtonText: { color: "#fff", fontWeight: "bold" },
   imageContainer: {
-    position: 'relative',
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     padding: 20,
-    alignItems: 'center',
-    marginBottom: 10,
+    alignItems: "center",
   },
   imagen: {
-    width: '80%',
-    maxWidth: 400,
+    width: "80%",
     aspectRatio: 1,
-    resizeMode: 'contain',
-    backgroundColor: '#f0f0f0',
+    resizeMode: "contain",
     borderRadius: 12,
+    backgroundColor: "#eee",
   },
   favoriteButton: {
-    position: 'absolute',
+    position: "absolute",
     top: 30,
     right: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 25,
+    backgroundColor: "#fff",
     width: 50,
     height: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
+    borderRadius: 25,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  favoriteIcon: {
-    fontSize: 28,
-  },
-  content: {
-    backgroundColor: '#fff',
-    padding: 20,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-  },
-  titulo: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 10,
-    lineHeight: 32,
-  },
-  ratingContainer: {
-    marginBottom: 15,
-  },
-  rating: {
-    fontSize: 16,
-    color: '#666',
-  },
+  favoriteIcon: { fontSize: 28 },
+  content: { backgroundColor: "#fff", padding: 20 },
+  titulo: { fontSize: 24, fontWeight: "bold", marginBottom: 10 },
+  rating: { color: "#666" },
   priceContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 20,
   },
-  precio: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#6200ee',
-  },
+  precio: { fontSize: 28, fontWeight: "bold", color: "#6200ee" },
   categoryBadge: {
-    backgroundColor: '#e0e0e0',
+    backgroundColor: "#ddd",
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 15,
+    borderRadius: 12,
   },
-  categoryText: {
-    fontSize: 12,
-    color: '#666',
-    textTransform: 'capitalize',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#e0e0e0',
-    marginVertical: 20,
-  },
-  descripcionLabel: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 10,
-  },
-  descripcion: {
-    fontSize: 16,
-    color: '#666',
-    lineHeight: 24,
-    marginBottom: 30,
-  },
+  categoryText: { fontSize: 12, color: "#444" },
+  divider: { height: 1, backgroundColor: "#ddd", marginVertical: 20 },
+  descripcionLabel: { fontSize: 18, fontWeight: "bold" },
+  descripcion: { color: "#666", marginBottom: 20 },
   buyButton: {
-    backgroundColor: '#6200ee',
+    backgroundColor: "#6200ee",
     padding: 16,
     borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 10,
+    alignItems: "center",
   },
-  buyButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
+  buyButtonText: { color: "#fff", fontWeight: "bold", fontSize: 18 },
 });
-
